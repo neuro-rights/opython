@@ -7,11 +7,20 @@ import sys
 import time
 import random
 
+import logging
+
+logging.basicConfig(
+    filename='bot.log', # Log file
+    level=logging.DEBUG, # Minimum log level
+    format='%(asctime)s - %(levelname)s - %(message)s', # Format
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+
 import numpy as np
 
 # from board_classifier import classify_board
 
-print(sys.version)
+print(f"{sys.version}\n")
 
 from pathlib import Path
 
@@ -75,7 +84,10 @@ class Main:
         'dealerchair': 0,
         'userchair': 0,
         'dealposition': 0,
-        'playersplayingbits': 0
+        'playersplayingbits': 0,
+        'playersdealtbits': 0,
+        'bigblindchair': 0,
+        'utgchair': 0
     }
     
     # player cards
@@ -241,54 +253,91 @@ class Main:
         
         players_stacks = {}
         players_bets = {}
-        players_active_bits = {}
+        players_playing_bits = {}
+        players_dealt_bits = {}
         for i in range(10):
             p_bet = self.oh_double["currentbet" + str(i)]
             players_bets.update({i+1: p_bet})
             p_stack = self.oh_double["balance" + str(i)]
             players_stacks.update({i+1: p_stack})
-            players_active_bits.update({i+1: bool(int(self.oh_int["playersplayingbits"]) & (1 << i))})
+            players_playing_bits.update({i+1: bool(int(self.oh_int["playersplayingbits"]) & (1 << i))})
+            players_dealt_bits.update({i+1: bool(int(self.oh_int["playersdealtbits"]) & (1 << i))})
             
-
-        print("\n")
-        print("Players Stacks\n")
-        print(players_stacks)
-        print("Plzyers Bets\n")
-        print(players_bets)
-        print("Players Active\n")
-        print(players_active_bits)
-        print("\n")
+        n_players_dealt = 0
+        userchair = self.oh_int["userchair"]
+        dealerchair = self.oh_int["dealerchair"]
+        bbchair = self.oh_int["bigblindchair"]
+        utgchair = self.oh_int["utgchair"]
+        hero_position = 0
+        for i in range(10):
+            chair = (dealerchair + i) % 10
+            if self.oh_int["playersdealtbits"] & (1 << chair):
+                if chair == self.oh_int["userchair"]:
+                    hero_position = n_players_dealt
+                    break
+                n_players_dealt += 1
+                
+                    
+        print(f"Hero Position: {hero_position}\n")
+        """
+        print(f"Stacks: {players_stacks}\n")
+        print(f"Bets: {players_bets}\n")
+        print(f"Active: {players_active_bits}\n")
+        """
         
-        print()
-        print(str(self.oh_int["userchair"]) + "\n")
-        print(str(self.oh_int["dealerchair"]) + "\n")
+        """
+        print(f"Hero Chair: {userchair}\n")
+        print(f"Dealer Chair: {dealerchair}\n")
+        print(f"BB Chair: {bbchair}\n")
+        print(f"UTG Chair: {utgchair}\n")3
+        print(f"Number Players dealt: {nplayersdealt}\n")
+        """
         
         # Scenario: Hero has flush draw
         state = GameState(
             hero_cards=self.player_cards,
-            board_cards=self.common_cards,  # Flush draw
+            board_cards=self.common_cards,
+            sb=self.oh_double["sblind"],
+            bb=self.oh_double["bblind"],
             pot=self.oh_double["pot"],
             stacks=players_stacks,
             bets=players_bets,
             street=int(self.oh_int["betround"]) - 1,
-            sb=self.oh_double["sblind"],
-            bb=self.oh_double["bblind"],
-            position=(0 if self.oh_int["dealposition"] == self.oh_int["nplayersdealt"] else self.oh_int["dealposition"]),
             dealer_seat=int(self.oh_int["dealerchair"]) + 1,
             hero_seat=int(self.oh_int["userchair"]) + 1,
-            active_seats=players_active_bits
+            active_seats=players_dealt_bits
         )
         
+        print(f"Dealt:\n")
+        for key, value in players_dealt_bits.items():
+            print(f"{key}: {value}\n")
+        
+        print(f"state bb: {state.bb}\n")
+        print(f"state hero seat: {state.hero_seat}\n")
+        print(f"state bets: {state.bets}\n")
+        print(f"state active_seats: {state.active_seats}\n")
+        print(f"state position: {state.position}\n")
+        
+        max_bet = max(state.bets.values())
+        print(f"max bet: {max_bet}\n")
+        hero_bet = state.bets.get(state.hero_seat, 0.0) or 0.0
+        print(f"hero bet: {hero_bet}\n")
+        
+        sb_seat, bb_seat = state._get_blind_seats()
+        print(sb_seat)
+        print(bb_seat)
+        
         engine = StrategyEngine()
-        action = engine.recommend(state)
-        print(action.action_type.name + "\n")
+        action = engine.recommend(state) 
+        
+        logging.info(engine._trace.format_text())
         
         if action.action_type.name == "CALL":
             decision = 0.001
         elif action.action_type.name == "BET":
             decision = action.amount
         elif action.action_type.name == "RAISE":
-            decision = action.amount + state.to_call()
+            decision = action.amount
         elif action.action_type.name == "ALLIN":
             decision = action.amount
             
@@ -298,9 +347,8 @@ class Main:
         print("\n")
         print(f"Recommended action: {action.action_type.name}" + "\n")
         if action.reasoning:
-            print(f"Reasoning: {action.reasoning}" + "\n")
-        print("Decision\n")
-    
+            print(f"Reasoning: {action.reasoning}\n")
+            
         print(f"Decision: ${decision:.3f}\n")
         
         return decision
