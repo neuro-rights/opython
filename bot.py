@@ -341,11 +341,10 @@ class Main:
         elif action.action_type.name == "ALLIN":
             decision = action.amount
             
-        print(f"Hero cards: {state.hero_cards}" + "\n")
-        print(f"Board: {state.board_cards}" + "\n")
-        print(f"Pot: ${state.pot}, To call: ${state.to_call()}" + "\n")
-        print("\n")
-        print(f"Recommended action: {action.action_type.name}" + "\n")
+        print(f"Hero cards: {state.hero_cards}\n")
+        print(f"Board: {state.board_cards}\n")
+        print(f"Pot: ${state.pot}, To call: ${state.to_call()}\n")
+        print(f"Recommended action: {action.action_type.name} Amount: ${action.amount}\n")
         if action.reasoning:
             print(f"Reasoning: {action.reasoning}\n")
             
