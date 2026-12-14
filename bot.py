@@ -1,14 +1,18 @@
 import OpenHoldem
 
-import math
 import argparse
+import io
+import math
+import numpy as np
 import os
+import random
 import sys
 import time
-import random
+
+# from board_classifier import classify_board
+sys.stdout.write(f"{sys.version}\n", "info")
 
 import logging
-
 logging.basicConfig(
     filename='bot.log', # Log file
     level=logging.DEBUG, # Minimum log level
@@ -16,14 +20,7 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 
-import numpy as np
-
-# from board_classifier import classify_board
-
-print(f"{sys.version}\n")
-
 from pathlib import Path
-
 # Ensure project root is in path
 project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
@@ -213,7 +210,7 @@ class Main:
         # double values
         for k, v in self.oh_double.items():
             self.oh_double[k] = OpenHoldem.getSymbol(k)
-            #print(f'{k}: {self.oh_double[k]}\n')        
+            #sys.stdout.write(f'{k}: {self.oh_double[k]}\n')        
         
 
     def timesActed(self):
@@ -261,7 +258,8 @@ class Main:
             p_stack = self.oh_double["balance" + str(i)]
             players_stacks.update({i+1: p_stack})
             players_playing_bits.update({i+1: bool(int(self.oh_int["playersplayingbits"]) & (1 << i))})
-            players_dealt_bits.update({i+1: bool(int(self.oh_int["playersdealtbits"]) & (1 << i))})
+            # players_dealt_bits.update({i+1: bool(int(self.oh_int["playersdealtbits"]) & (1 << i))})
+            players_dealt_bits.update({i+1: self.oh_double["currentbet" + str(i)] > 0 or self.oh_double["balance" + str(i)] > 0})
             
         n_players_dealt = 0
         userchair = self.oh_int["userchair"]
@@ -278,19 +276,17 @@ class Main:
                 n_players_dealt += 1
                 
                     
-        print(f"Hero Position: {hero_position}\n")
-        """
-        print(f"Stacks: {players_stacks}\n")
-        print(f"Bets: {players_bets}\n")
-        print(f"Active: {players_active_bits}\n")
-        """
+        sys.stdout.write(f"Hero Position: {hero_position}\n", "position")
         
         """
-        print(f"Hero Chair: {userchair}\n")
-        print(f"Dealer Chair: {dealerchair}\n")
-        print(f"BB Chair: {bbchair}\n")
-        print(f"UTG Chair: {utgchair}\n")3
-        print(f"Number Players dealt: {nplayersdealt}\n")
+        sys.stdout.write(f"Stacks: {players_stacks}\n")
+        sys.stdout.write(f"Bets: {players_bets}\n")
+        sys.stdout.write(f"Active: {players_active_bits}\n")
+        sys.stdout.write(f"Hero Chair: {userchair}\n")
+        sys.stdout.write(f"Dealer Chair: {dealerchair}\n")
+        sys.stdout.write(f"BB Chair: {bbchair}\n")
+        sys.stdout.write(f"UTG Chair: {utgchair}\n")3
+        sys.stdout.write(f"Number Players dealt: {nplayersdealt}\n")
         """
         
         # Scenario: Hero has flush draw
@@ -307,25 +303,25 @@ class Main:
             hero_seat=int(self.oh_int["userchair"]) + 1,
             active_seats=players_dealt_bits
         )
-        
-        print(f"Dealt:\n")
-        for key, value in players_dealt_bits.items():
-            print(f"{key}: {value}\n")
-        
-        print(f"state bb: {state.bb}\n")
-        print(f"state hero seat: {state.hero_seat}\n")
-        print(f"state bets: {state.bets}\n")
-        print(f"state active_seats: {state.active_seats}\n")
-        print(f"state position: {state.position}\n")
-        
-        max_bet = max(state.bets.values())
-        print(f"max bet: {max_bet}\n")
-        hero_bet = state.bets.get(state.hero_seat, 0.0) or 0.0
-        print(f"hero bet: {hero_bet}\n")
+
+        if self.oh_int["betround"] == 1:
+            sys.stdout.write(f"Dealt:\n")
+            for key, value in state.active_seats.items():
+                sys.stdout.write(f"{key}: {value}\n")
+ 
+        sys.stdout.write(f"state bb: {state.bb}\n", "state")
+        sys.stdout.write(f"state hero seat: {state.hero_seat}\n", "state")
+        sys.stdout.write(f"state position: {state.position}\n", "state")
         
         sb_seat, bb_seat = state._get_blind_seats()
-        print(sb_seat)
-        print(bb_seat)
+        sys.stdout.write(f"BB seat: {bb_seat}\n")
+        sys.stdout.write(f"SB seat: {sb_seat}\n")
+        
+        max_bet = max(state.bets.values())
+        sys.stdout.write(f"max bet: {max_bet}\n")
+        hero_bet = state.bets.get(state.hero_seat, 0.0) or 0.0
+        sys.stdout.write(f"hero bet: {hero_bet}\n")
+        sys.stdout.write(f"state bets: {state.bets}\n", "state")
         
         engine = StrategyEngine()
         action = engine.recommend(state) 
@@ -339,15 +335,15 @@ class Main:
         elif action.action_type.name == "RAISE":
             decision = action.amount
         elif action.action_type.name == "ALLIN":
-            decision = action.amount
+            decision = self.oh_double["balance"]
             
-        print(f"Hero cards: {state.hero_cards}\n")
-        print(f"Board: {state.board_cards}\n")
-        print(f"Pot: ${state.pot}, To call: ${state.to_call()}\n")
-        print(f"Recommended action: {action.action_type.name} Amount: ${action.amount}\n")
+        sys.stdout.write(f"Hero cards: {state.hero_cards}\n")
+        sys.stdout.write(f"Board: {state.board_cards}\n")
+        sys.stdout.write(f"Pot: ${state.pot}, To call: ${state.to_call()}\n")
+        sys.stdout.write(f"Recommended action: {action.action_type.name} Amount: ${action.amount}\n")
         if action.reasoning:
-            print(f"Reasoning: {action.reasoning}\n")
+            sys.stdout.write(f"Reasoning: {action.reasoning}\n", "reasoning")
             
-        print(f"Decision: ${decision:.3f}\n")
+        sys.stdout.write(f"Decision: ${decision:.3f}\n", "decision")
         
         return decision
