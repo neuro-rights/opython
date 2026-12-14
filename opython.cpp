@@ -10,6 +10,7 @@
 #undef RESTORE_DEBUG
 #endif
 
+#include <windows.h>
 #include <iostream>
 #include <conio.h>
 #include "OpenHoldemFunctions.h"
@@ -32,10 +33,38 @@ static PyObject* getSymbol(PyObject *self, PyObject *args) {
 PyObject* redirectStdout(PyObject* self, PyObject* pArgs) {
 
 	char* LogStr = NULL;
-	if (!PyArg_ParseTuple(pArgs, "s", &LogStr))
+	char* level = NULL;
+
+	if (!PyArg_ParseTuple(pArgs, "s|s", &LogStr, &level))
 		return NULL;
+	
+	HANDLE m_pConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+
+	if (0 == strcmp("info", level))
+	{
+		SetConsoleTextAttribute(m_pConsole, FOREGROUND_BLUE | FOREGROUND_RED | FOREGROUND_GREEN);
+	}
+	else if (0 == strcmp("decision", level))
+	{
+		SetConsoleTextAttribute(m_pConsole, FOREGROUND_GREEN | FOREGROUND_INTENSITY);
+	}
+	else if (0 == strcmp("state", level))
+	{
+		SetConsoleTextAttribute(m_pConsole, FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY);
+	}
+	else if (0 == strcmp("reasoning", level))
+	{
+		SetConsoleTextAttribute(m_pConsole, BACKGROUND_RED | BACKGROUND_GREEN | BACKGROUND_INTENSITY | FOREGROUND_RED | FOREGROUND_INTENSITY);
+	}
+	else
+	{
+		SetConsoleTextAttribute(m_pConsole, FOREGROUND_BLUE | FOREGROUND_RED | FOREGROUND_GREEN);
+
+	}
 
 	_cprintf(LogStr);
+	SetConsoleTextAttribute(m_pConsole, FOREGROUND_BLUE | FOREGROUND_RED | FOREGROUND_GREEN);
+
 	WriteLog(LogStr);
 
 	Py_INCREF(Py_None);
@@ -48,6 +77,8 @@ PyObject* redirectStderr(PyObject* self, PyObject* pArgs) {
 	if (!PyArg_ParseTuple(pArgs, "s", &LogStr))
 		return NULL;
 
+	HANDLE m_pConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+	SetConsoleTextAttribute(m_pConsole, FOREGROUND_RED);
 	_cprintf(LogStr);
 	WriteLog(LogStr);
 
@@ -123,9 +154,9 @@ int pyInit() {
 		"import OpenHoldem\n"
 		"import sys\n"
 		"class StdoutCatcher:\n"
-		"\tdef write(self, str):\n"
+		"\tdef write(self, str, level = ''):\n"
 		"\t\tif (len(str.strip())):\n"
-		"\t\t\tOpenHoldem._stdout('>> %s'%str)\n"
+		"\t\t\tOpenHoldem._stdout(\'%s\'%str, \'%s\'%level)\n"
 		"class StderrCatcher:\n"
 		"\tdef write(self, str):\n"
 		"\t\tif (len(str.strip())):\n"
