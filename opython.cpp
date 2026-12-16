@@ -54,7 +54,7 @@ PyObject* redirectStdout(PyObject* self, PyObject* pArgs) {
 	}
 	else if (0 == strcmp("reasoning", level))
 	{
-		SetConsoleTextAttribute(m_pConsole, BACKGROUND_RED | BACKGROUND_GREEN | BACKGROUND_INTENSITY | FOREGROUND_RED | FOREGROUND_INTENSITY);
+		SetConsoleTextAttribute(m_pConsole, FOREGROUND_BLUE | FOREGROUND_RED | FOREGROUND_INTENSITY);
 	}
 	else
 	{
